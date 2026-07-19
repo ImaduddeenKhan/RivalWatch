@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --background: 0 0% 0%;             /* Pitch Black #000000 */
+    --foreground: 0 0% 98%;            /* Pure White #fafafa */
+    --card: 240 10% 3.9%;              /* Zinc 950 #09090b */
+    --card-foreground: 0 0% 98%;
+    --popover: 240 10% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;               /* Pure High-Contrast White */
+    --primary-foreground: 240 5.9% 10%;
+    --secondary: 240 3.7% 15.9%;        /* Zinc 800 #27272a */
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 3.7% 15.9%;
+    --muted-foreground: 240 5% 64.9%;   /* Zinc 400 #a1a1aa */
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 84.2% 60.2%;       /* Vivid Crimson #ef4444 */
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;          /* Crisp Zinc 800 Border */
+    --input: 240 3.7% 15.9%;
+    --ring: 0 0% 100%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    border-color: #27272a;
+  }
+  body {
+    background-color: #000000;
+    color: #f4f4f5;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.011em;
+  }
+}
+
+/* Developer grid overlay for pitch black background */
+.bg-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* High contrast sharp container */
+.contrast-card {
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.contrast-card:hover {
+  border-color: #3f3f46;
+}
+
+/* Legacy alias mapping for smooth compatibility */
+.glass {
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 0.75rem;
+}
+
+/* High contrast headers (No generic soft gradients!) */
+.header-title {
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* High contrast accent badges */
+.badge-critical-contrast {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+.badge-high-contrast {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.badge-medium-contrast {
+  background: rgba(59, 130, 246, 0.12);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+.badge-low-contrast {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* Pulse animation for live indicators */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.85); }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
