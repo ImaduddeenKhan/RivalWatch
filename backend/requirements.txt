@@ -20,7 +20,7 @@ crawl4ai==0.6.2
 playwright==1.52.0
 
 # Scheduling
-apscheduler==3.11.0
+apscheduler==3.11.4
 
 # Notifications
 aiosmtplib==3.0.2
