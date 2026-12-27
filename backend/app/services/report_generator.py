@@ -147,10 +147,12 @@ class ReportGenerator:
             HTML string
         """
         template = Template(REPORT_TEMPLATE)
-        html = template.render(
-            title=title,
-            competitors=competitors,
-            generated_at=datetime.now().strftime("%B %d, %Y at %I:%M %p"),
+        html = str(
+            template.render(
+                title=title,
+                competitors=competitors,
+                generated_at=datetime.now().strftime("%B %d, %Y at %I:%M %p"),
+            )
         )
         logger.info(f"Generated report: {title} ({len(competitors)} competitors)")
         return html

@@ -6,11 +6,10 @@ Endpoints for managing and viewing alerts.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select, case
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -23,16 +22,20 @@ router = APIRouter()
 
 @router.get("", response_model=list[AlertResponse])
 async def list_alerts(
-    competitor_id: Optional[int] = Query(None, description="Filter by competitor"),
-    priority: Optional[str] = Query(None, description="Filter by priority"),
-    alert_type: Optional[str] = Query(None, description="Filter by type"),
-    is_read: Optional[bool] = Query(None, description="Filter by read status"),
+    competitor_id: int | None = Query(None, description="Filter by competitor"),
+    priority: str | None = Query(None, description="Filter by priority"),
+    alert_type: str | None = Query(None, description="Filter by type"),
+    is_read: bool | None = Query(None, description="Filter by read status"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
 ):
     """List alerts with optional filters."""
-    stmt = select(Alert).order_by(Alert.created_at.desc())
+    stmt = (
+        select(Alert, Competitor.name)
+        .outerjoin(Competitor, Alert.competitor_id == Competitor.id)
+        .order_by(Alert.created_at.desc())
+    )
 
     if competitor_id:
         stmt = stmt.where(Alert.competitor_id == competitor_id)
@@ -40,25 +43,22 @@ async def list_alerts(
         try:
             stmt = stmt.where(Alert.priority == AlertPriority(priority))
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail="Invalid priority filter") from None
     if alert_type:
         try:
             stmt = stmt.where(Alert.alert_type == AlertType(alert_type))
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail="Invalid alert_type filter") from None
     if is_read is not None:
-        stmt = stmt.where(Alert.is_read == is_read)
+        stmt = stmt.where(Alert.is_read.is_(is_read))
 
     stmt = stmt.offset(offset).limit(limit)
-    result = await db.execute(stmt)
-    alerts = result.scalars().all()
+    rows = (await db.execute(stmt)).all()
 
-    # Enrich with competitor name
     responses = []
-    for alert in alerts:
+    for alert, competitor_name in rows:
         resp = AlertResponse.model_validate(alert)
-        competitor = await db.get(Competitor, alert.competitor_id)
-        resp.competitor_name = competitor.name if competitor else "Unknown"
+        resp.competitor_name = competitor_name or "Unknown"
         responses.append(resp)
 
     return responses
@@ -80,11 +80,11 @@ async def mark_alert_read(
 
 @router.put("/read-all")
 async def mark_all_read(
-    competitor_id: Optional[int] = Query(None),
+    competitor_id: int | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
     """Mark all alerts as read."""
-    stmt = select(Alert).where(Alert.is_read == False)
+    stmt = select(Alert).where(Alert.is_read.is_(False))
     if competitor_id:
         stmt = stmt.where(Alert.competitor_id == competitor_id)
 
@@ -97,55 +97,54 @@ async def mark_all_read(
     return {"message": f"Marked {len(alerts)} alerts as read"}
 
 
+@router.delete("/{alert_id}", status_code=204)
+async def delete_alert(
+    alert_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a single alert."""
+    alert = await db.get(Alert, alert_id)
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    await db.delete(alert)
+
+
 @router.get("/stats", response_model=AlertStatsResponse)
 async def alert_stats(
     db: AsyncSession = Depends(get_db),
 ):
     """Get alert statistics."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     total = (await db.execute(select(func.count(Alert.id)))).scalar() or 0
     unread = (
-        await db.execute(
-            select(func.count(Alert.id)).where(Alert.is_read == False)
-        )
+        await db.execute(select(func.count(Alert.id)).where(Alert.is_read.is_(False)))
     ).scalar() or 0
 
-    # By priority
-    priority_counts = {}
-    for p in AlertPriority:
-        count = (
-            await db.execute(
-                select(func.count(Alert.id)).where(Alert.priority == p)
-            )
-        ).scalar() or 0
-        priority_counts[p.value] = count
+    priority_rows = (
+        await db.execute(select(Alert.priority, func.count(Alert.id)).group_by(Alert.priority))
+    ).all()
+    priority_map = {
+        (p.value if hasattr(p, "value") else str(p)): count for p, count in priority_rows
+    }
+    priority_counts = {p.value: priority_map.get(p.value, 0) for p in AlertPriority}
 
-    # By type
-    type_counts = {}
-    for t in AlertType:
-        count = (
-            await db.execute(
-                select(func.count(Alert.id)).where(Alert.alert_type == t)
-            )
-        ).scalar() or 0
-        if count > 0:
-            type_counts[t.value] = count
+    type_rows = (
+        await db.execute(select(Alert.alert_type, func.count(Alert.id)).group_by(Alert.alert_type))
+    ).all()
+    type_counts = {
+        (t.value if hasattr(t, "value") else str(t)): count for t, count in type_rows if count > 0
+    }
 
-    # Last 24h and 7d
     last_24h = (
         await db.execute(
-            select(func.count(Alert.id)).where(
-                Alert.created_at >= now - timedelta(hours=24)
-            )
+            select(func.count(Alert.id)).where(Alert.created_at >= now - timedelta(hours=24))
         )
     ).scalar() or 0
 
     last_7d = (
         await db.execute(
-            select(func.count(Alert.id)).where(
-                Alert.created_at >= now - timedelta(days=7)
-            )
+            select(func.count(Alert.id)).where(Alert.created_at >= now - timedelta(days=7))
         )
     ).scalar() or 0
 

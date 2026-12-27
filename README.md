@@ -2,406 +2,363 @@
 
 # 🔭 RivalWatch
 
-### Real-Time Competitor Intelligence Platform
+### Open-Source, Local-First Competitor Intelligence Platform
 
-**Monitor competitors. Detect changes. Get AI insights. Stay ahead.**
+**Monitor competitors. Detect real changes. Get instant alerts. No Docker required.**
 
-[![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB.svg)](https://python.org)
-[![Next.js 15](https://img.shields.io/badge/Next.js-15-000000.svg)](https://nextjs.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg)](https://fastapi.tiangolo.com)
+[![CI](https://img.shields.io/github/actions/workflow/status/ImaduddeenKhan/RivalWatch/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/ImaduddeenKhan/RivalWatch/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/ImaduddeenKhan/RivalWatch?style=flat-square&logo=github)](https://github.com/ImaduddeenKhan/RivalWatch/stargazers)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
+[![No Docker Required](https://img.shields.io/badge/Docker-Not%20Required-success.svg?style=flat-square)](#quick-start)
+[![Agent Ready](https://img.shields.io/badge/AI%20Agents-AGENTS.md-8A2BE2?style=flat-square)](AGENTS.md)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js)](https://nextjs.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 
-[Features](#-features) · [Quick Start](#-quick-start) · [Installation](#-installation) · [Configuration](#-configuration) · [Contributing](#-contributing)
+<br />
+
+[**Quick Start**](#quick-start) · [**AI Agent Setup**](#set-up-with-your-ai-agent) · [**Architecture**](#architecture) · [**Features**](#features) · [**Configuration**](#configuration) · [**Roadmap**](#roadmap) · [**Contributing**](#contributing)
 
 </div>
 
 ---
 
-## What is RivalWatch?
+## Why RivalWatch?
 
-RivalWatch is an **open-source** competitor analysis agent that automatically monitors your competitors' websites, pricing pages, product launches, and more. It uses **AI-powered analysis** to detect meaningful changes and sends you real-time alerts via email, Slack, or Discord — so you never miss a competitor move.
+Most competitor trackers are expensive SaaS tools or require painful Docker + Redis + Postgres stacks. **RivalWatch runs right on your laptop in one command** — and even works **without an AI API key** thanks to built-in normalized diff alerts.
 
-**Built for everyone** — whether you're a solo founder, a product team, or an enterprise. No technical background needed to get started.
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🌐 **Multi-Source Monitoring** | Track websites, pricing pages, product pages, blogs, and news |
-| 🤖 **AI-Powered Analysis** | LLM analyzes changes and generates actionable insights |
-| 🔄 **Self-Healing Scraping** | Crawl4AI uses AI to understand pages — doesn't break when sites redesign |
-| ⏰ **Configurable Frequency** | Set monitoring intervals per competitor (15min to daily) |
-| 🚨 **Smart Alerts** | Prioritized notifications (Critical/High/Medium/Low) |
-| 📧 **Multi-Channel Notifications** | Email, Slack, and Discord |
-| 📊 **Beautiful Dashboard** | Dark-themed Next.js dashboard with charts and timelines |
-| 💬 **AI Chat Assistant** | Ask questions about competitors in natural language |
-| 📈 **Competitor Comparison** | Side-by-side analytics and trend tracking |
-| 🔌 **Multi-LLM Support** | OpenAI, Claude, Gemini, or Ollama (local/free) |
-| 🐳 **One-Command Docker Setup** | `docker compose up` and you're running |
-| 📦 **Zero-Config Database** | SQLite — no database server needed |
+- **For solo founders & devs**: Clone → run `start.bat` / `./start.sh` → start monitoring in under 2 minutes.
+- **For product & growth teams**: Track pricing, launches, and copy changes with Slack, Discord, or email alerts.
+- **For AI-first developers**: Ships with [`AGENTS.md`](AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`.cursor/rules`](.cursor/rules/rivalwatch.mdc), [`.github/copilot-instructions.md`](.github/copilot-instructions.md), and [`llms.txt`](llms.txt) so your coding agent can set up, verify, and extend RivalWatch effortlessly.
 
 ---
 
-## 🖥️ Dashboard Preview
+## Preview & Visual Workflow
 
 ![RivalWatch Dashboard Overview](docs/assets/dashboard-preview.png)
 
-*Dark-mode enterprise dashboard featuring competitor activity tracking, live monitors, priority alert badges, and multi-channel notification status.*
+> *Annotated dark-mode Next.js 16 dashboard showing live KPIs, prioritized alerts, active APScheduler jobs, and live API health status.*
 
----
+### How RivalWatch Works (End-to-End Workflow)
 
-## 🚀 Quick Start
+![RivalWatch End-to-End Visual Workflow](docs/assets/workflow-overview.png)
 
-### Using Docker (Recommended — Works on Linux, Mac, Windows)
+### Step-by-Step Annotated Walkthrough
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/ImaduddeenKhan/RivalWatch.git
-cd RivalWatch
-
-# 2. Set up your environment
-cp .env.example .env
-
-# 3. Edit .env — add at least one AI API key (see Configuration section below)
-# Linux/Mac: nano .env
-# Windows: notepad .env
-
-# 4. Start everything with one command
-docker compose up -d --build
-
-# 5. Open your browser
-# Dashboard: http://localhost:3000
-# API Docs:  http://localhost:8000/docs
-```
-
-That's it! 🎉 Open `http://localhost:3000` and add your first competitor.
-
----
-
-## 📦 Installation
-
-### Prerequisites
-
-| Requirement | Version | Check |
-|-------------|---------|-------|
-| **Docker** (recommended) | 20+ | `docker --version` |
-| **Python** (manual setup) | 3.11+ | `python --version` |
-| **Node.js** (manual setup) | 20+ | `node --version` |
-| **Git** | Any | `git --version` |
-
-### Option A: Docker Compose (Recommended)
-
-Easiest method — works on any OS. Handles all dependencies automatically.
-
-```bash
-git clone https://github.com/ImaduddeenKhan/RivalWatch.git
-cd RivalWatch
-cp .env.example .env
-# Edit .env with your API keys
-docker compose up -d --build
-```
-
-### Option B: Manual Setup
-
-For developers who want to run without Docker.
+Each screenshot below highlights the exact controls and what they do — click any step to expand.
 
 <details>
-<summary><strong>🐧 Linux</strong></summary>
+<summary><strong>Step 1 — Add, Search, Edit &amp; Scan Competitors</strong></summary>
 
-```bash
-# Clone
-git clone https://github.com/ImaduddeenKhan/RivalWatch.git
-cd RivalWatch
+![Step 1 — Monitored Competitors](docs/assets/02-competitors.png)
 
-# Backend
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium --with-deps
+Register rivals with multiple URLs (`/pricing`, `/changelog`, `/features`), SSRF-safe validation, debounced search, pause/resume scheduler controls, and one-click manual scans.
 
-# Dashboard
-cd ../dashboard
-npm install
-
-# Configure
-cd ..
-cp .env.example .env
-nano .env  # Add your API keys
-
-# Start backend (Terminal 1)
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload --port 8000
-
-# Start dashboard (Terminal 2)
-cd dashboard
-npm run dev
-```
 </details>
 
 <details>
-<summary><strong>🍎 macOS</strong></summary>
+<summary><strong>Step 2 — Normalized Snapshot History &amp; Unified Diff Viewer</strong></summary>
 
-```bash
-# Install prerequisites (if needed)
-brew install python@3.11 node@20
+![Step 2 — Snapshot Diff Viewer](docs/assets/03-snapshot-diff.png)
 
-# Clone
-git clone https://github.com/ImaduddeenKhan/RivalWatch.git
-cd RivalWatch
+Compare any snapshot against its baseline to see exact `+/-` pricing and copy changes without noisy whitespace false positives. Download a standalone HTML report anytime.
 
-# Backend
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium
-
-# Dashboard
-cd ../dashboard
-npm install
-
-# Configure
-cd ..
-cp .env.example .env
-open -e .env  # Opens in TextEdit — add your API keys
-
-# Start backend (Terminal 1)
-cd backend && source .venv/bin/activate
-uvicorn app.main:app --reload --port 8000
-
-# Start dashboard (Terminal 2)
-cd dashboard && npm run dev
-```
 </details>
 
 <details>
-<summary><strong>🪟 Windows</strong></summary>
+<summary><strong>Step 3 — Structured Pricing Extraction (AI or Free Fallback)</strong></summary>
 
-```powershell
-# Clone
+![Step 3 — Pricing Extraction](docs/assets/04-pricing-extraction.png)
+
+Extract pricing tiers, billing cycles, and feature lists into a balanced grid stored in SQLite — works with LiteLLM or built-in regex fallback when no API key is configured.
+
+</details>
+
+<details>
+<summary><strong>Step 4 — Generated Competitive SWOT Analysis</strong></summary>
+
+![Step 4 — SWOT Analysis](docs/assets/05-swot-analysis.png)
+
+Turn collected alerts and page snapshots into persisted Strengths, Weaknesses, Opportunities, and Threats cards for every tracked competitor.
+
+</details>
+
+<details>
+<summary><strong>Step 5 — Prioritized Alerts Feed (Email / Slack / Discord)</strong></summary>
+
+![Step 5 — Alerts Feed](docs/assets/06-alerts.png)
+
+Filter by Critical, High, Medium, or Low severity, inspect unread items highlighted with amber borders, jump straight to source pages, and keep sidebar unread counts in sync.
+
+</details>
+
+<details>
+<summary><strong>Step 6 — Recharts Analytics, Matrix &amp; 7-Day Digest</strong></summary>
+
+![Step 6 — Analytics & Digest](docs/assets/07-analytics-digest.png)
+
+Track alert vs. snapshot volume across rivals, see top alert categories via Recharts bar charts, and dispatch a rolled-up 7-day digest in one click.
+
+</details>
+
+<details>
+<summary><strong>Step 7 — Multi-Turn AI Intelligence Terminal</strong></summary>
+
+![Step 7 — AI Chat](docs/assets/08-ai-chat.png)
+
+Ask natural-language questions scoped to all competitors or one specific rival using OpenAI, Anthropic Claude, Google Gemini, or local Ollama.
+
+</details>
+
+<details>
+<summary><strong>Step 8 — Live System Diagnostics &amp; Notification Tests</strong></summary>
+
+![Step 8 — Settings Diagnostics](docs/assets/09-settings-diagnostics.png)
+
+Inspect real backend readiness (AI active vs. `diff_fallback` mode, Email/Slack/Discord configuration, scheduler jobs, and SQLite counts) — zero secrets are ever exposed.
+
+</details>
+
+<!-- Full screen-recording video walkthrough will be added here upon completing the final checklist item. -->
+
+---
+
+## Quick Start
+
+Only **Python 3.11+** and **Node.js 20+** are required — no Docker, no Redis, no database server.
+
+### Option 1: One-Command Launcher (Recommended)
+
+```bash
 git clone https://github.com/ImaduddeenKhan/RivalWatch.git
 cd RivalWatch
+```
 
+Then run:
+
+| OS | Command |
+|---|---|
+| **Windows** | `start.bat` |
+| **macOS / Linux** | `./start.sh` |
+| **Any OS** | `python scripts/run.py` |
+
+The launcher automatically creates `.env`, builds `backend/.venv`, installs dependencies + Playwright Chromium, installs dashboard packages, starts both servers, and opens your browser:
+
+- **Dashboard**: http://localhost:3000
+- **API Docs (Swagger)**: http://localhost:8000/docs
+- **Live Diagnostics**: http://localhost:8000/api/system/status
+
+> **No API key yet?** RivalWatch runs immediately in **`diff_fallback` mode** (normalized content hashing + unified diffs + pricing/feature keyword alerts). Add an AI key to `.env` anytime to unlock AI summaries and chat.
+
+<details>
+<summary><strong>Option 2: Manual Setup (Linux / macOS / Windows)</strong></summary>
+
+```bash
 # Backend
 cd backend
 python -m venv .venv
-.venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+# Windows:     .venv\Scripts\activate
 pip install -r requirements.txt
 playwright install chromium
 
-# Dashboard
-cd ..\dashboard
+# Dashboard (separate terminal)
+cd dashboard
 npm install
 
-# Configure
-cd ..
-copy .env.example .env
-notepad .env  # Add your API keys
+# Environment
+copy .env.example .env    # Windows (use `cp` on macOS/Linux)
 
-# Start backend (Terminal 1)
+# Start Backend (Terminal 1)
 cd backend
-.venv\Scripts\activate
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
-# Start dashboard (Terminal 2)
+# Start Dashboard (Terminal 2)
 cd dashboard
 npm run dev
 ```
+
 </details>
 
 ---
 
-## 🔑 Configuration
+## Set Up With Your AI Agent
 
-RivalWatch is configured via a `.env` file. Copy the template and fill in your values:
+Using **Claude Code**, **Cursor**, **Codex**, **GitHub Copilot**, **Antigravity**, or **Windsurf**? This repo is **agent-ready out of the box**.
 
-```bash
-cp .env.example .env
+| Tool | File Automatically Read |
+|---|---|
+| Universal / Codex / Antigravity / Windsurf | [`AGENTS.md`](AGENTS.md) |
+| Claude Code | [`CLAUDE.md`](CLAUDE.md) → `@AGENTS.md` |
+| Cursor | [`.cursor/rules/rivalwatch.mdc`](.cursor/rules/rivalwatch.mdc) |
+| GitHub Copilot | [`.github/copilot-instructions.md`](.github/copilot-instructions.md) |
+| Web / LLM Ingestion | [`llms.txt`](llms.txt) |
+
+**Copy-paste prompt for any AI agent:**
+
+```text
+Read AGENTS.md in this repository. Set up RivalWatch locally using scripts/run.py
+(no Docker), verify /health and /api/system/status return 200, and tell me the local
+URLs for the dashboard and API docs. Do not ask me to paste API keys into chat.
 ```
 
-### Required: AI Provider (pick at least one)
+> Full agent extension guide: [`docs/coding-agent-prompt.md`](docs/coding-agent-prompt.md).
 
-You need **one** AI API key. The cheapest option is Google Gemini (has a free tier) or Ollama (completely free, runs locally).
+---
 
-| Provider | How to Get Your Key | Set in `.env` |
-|----------|-------------------|---------------|
-| **OpenAI** | 1. Go to [platform.openai.com/api-keys](https://platform.openai.com/api-keys)<br>2. Click "Create new secret key"<br>3. Copy the key (starts with `sk-`) | `OPENAI_API_KEY=sk-...`<br>`AI_MODEL=gpt-5.5` |
-| **Anthropic Claude** | 1. Go to [console.anthropic.com](https://console.anthropic.com/settings/keys)<br>2. Click "Create Key"<br>3. Copy the key (starts with `sk-ant-`) | `ANTHROPIC_API_KEY=sk-ant-...`<br>`AI_MODEL=claude-sonnet-5` |
-| **Google Gemini** ⭐ Free tier | 1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey)<br>2. Click "Create API key"<br>3. Copy the key | `GEMINI_API_KEY=AI...`<br>`AI_MODEL=gemini/gemini-3.5-flash` |
-| **Ollama** 🆓 Local | 1. Install from [ollama.ai](https://ollama.ai/download)<br>2. Run `ollama pull llama3`<br>3. Ollama runs at localhost:11434 | `OLLAMA_BASE_URL=http://localhost:11434`<br>`AI_MODEL=ollama/llama3` |
+## Architecture
 
-### Optional: Notifications
+```mermaid
+flowchart LR
+    UI["Next.js 16 Dashboard<br/>(localhost:3000)"] -->|REST API| API["FastAPI Backend<br/>(localhost:8000)"]
+    API --> DB[("SQLite<br/>(Zero Config)")]
+    API --> SCH["APScheduler<br/>(Per-Competitor Jobs)"]
+    SCH --> SCR["Crawl4AI + Playwright<br/>(Shared Browser + Retries)"]
+    SCR --> DIF["Normalized Hash +<br/>Unified Diff Detector"]
+    DIF -->|"No AI Key"| FB["Heuristic Diff Alerts<br/>(Free Fallback)"]
+    DIF -->|"AI Key Set"| LLM["LiteLLM<br/>(OpenAI · Claude · Gemini · Ollama)"]
+    FB --> NOT["Notifier<br/>(Email · Slack · Discord)"]
+    LLM --> NOT
+    NOT --> DB
+```
+
+---
+
+## Features
+
+| Feature | Status | Details |
+|---|---|---|
+| 🌐 **Multi-URL Monitoring** | ✅ Ready | Track websites, pricing pages, blogs, and feature pages |
+| ⏰ **Per-Competitor Scheduling** | ✅ Ready | Configurable intervals (15m to daily) + immediate initial scan |
+| 🔄 **Normalized Diff Engine** | ✅ Ready | Strips noisy whitespace; unified diffs + snapshot diff viewer in UI |
+| 🆓 **Zero-Key Fallback Mode** | ✅ Ready | Works immediately without an API key (diff + keyword alerts) |
+| 🤖 **Multi-LLM AI Analysis** | ✅ Ready | OpenAI, Anthropic Claude, Google Gemini, or local Ollama |
+| 💬 **Multi-Turn AI Chat** | ✅ Ready | Ask questions scoped to all competitors or one specific target |
+| 📄 **HTML Report Export** | ✅ Ready | One-click downloadable competitor intelligence report |
+| 🚨 **Multi-Channel Alerts** | ✅ Ready | SMTP Email, Slack, and Discord webhooks + in-app **Test** buttons |
+| 🩺 **Live System Diagnostics** | ✅ Ready | Real backend/AI/scheduler/channel status on Settings page |
+| 🔒 **Built-In Safety** | ✅ Ready | SSRF URL validation, escaped HTML emails, secret-free `/status` |
+| 📊 **Pricing Extraction & Charts** | ✅ Ready | Structured plans (AI or regex fallback) + Recharts activity charts |
+| 🧬 **SWOT Generator UI** | ✅ Ready | Generate & persist SWOT analyses per competitor |
+| 🗄️ **Alembic Migrations** | ✅ Ready | Versioned SQLite/PostgreSQL schema upgrades (`backend/alembic/`) |
+| 📬 **Intelligence Digest** | ✅ Ready | 7-day rollup preview & one-click dispatch via Email / Slack / Discord |
+| 🧪 **Demo Data Seeder** | ✅ Ready | `python scripts/seed_demo.py` populates sample rivals, diffs & alerts |
+
+---
+
+## Configuration
+
+The launcher auto-creates `.env` from [`.env.example`](.env.example). **Every key is optional** — add only what you want to enable.
 
 <details>
-<summary><strong>📧 Email (Gmail SMTP)</strong></summary>
+<summary><strong>🤖 AI Providers (OpenAI, Claude, Gemini, Ollama)</strong></summary>
 
-1. Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
-2. You need **2-Factor Authentication** enabled first
-3. Select "Mail" → "Other (Custom name)" → Enter "RivalWatch"
-4. Copy the 16-character App Password
-5. Set in `.env`:
-```
+| Provider | Example `AI_MODEL` | Key Variable |
+|---|---|---|
+| **OpenAI** | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| **Anthropic Claude** | `claude-3-5-haiku-20241022` | `ANTHROPIC_API_KEY` |
+| **Google Gemini** *(free tier)* | `gemini/gemini-2.5-flash` | `GEMINI_API_KEY` |
+| **Ollama** *(100% local & free)* | `ollama/llama3` | `OLLAMA_BASE_URL=http://localhost:11434` |
+
+Restart after editing `.env` and verify at `http://localhost:3000/settings`.
+
+</details>
+
+<details>
+<summary><strong>📧 Email Notifications (Gmail / SMTP)</strong></summary>
+
+1. Enable 2FA on Gmail and create an [App Password](https://myaccount.google.com/apppasswords).
+2. Add to `.env`:
+```env
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
-SMTP_USER=your-email@gmail.com
-SMTP_PASSWORD=xxxx-xxxx-xxxx-xxxx    # App Password, NOT your Gmail password
-SMTP_FROM=your-email@gmail.com
-ALERT_EMAIL_TO=where-to-send@email.com
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=xxxx-xxxx-xxxx-xxxx
+SMTP_FROM=you@gmail.com
+ALERT_EMAIL_TO=alerts@yourdomain.com
 ```
+3. Click **Test** next to Email in `http://localhost:3000/settings`.
+
 </details>
 
 <details>
-<summary><strong>💬 Slack Webhook</strong></summary>
+<summary><strong>💬 Slack & 🎮 Discord Webhooks</strong></summary>
 
-1. Go to [api.slack.com/apps](https://api.slack.com/apps) → "Create New App" → "From Scratch"
-2. Name it "RivalWatch", select your workspace
-3. Go to **Incoming Webhooks** → Toggle **On**
-4. Click **"Add New Webhook to Workspace"**
-5. Select a channel (e.g., #competitor-alerts)
-6. Copy the Webhook URL
-7. Set in `.env`:
-```
-SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T.../B.../xxxxx
-```
+- **Slack**: [api.slack.com/apps](https://api.slack.com/apps) → Create App → Incoming Webhooks → set `SLACK_WEBHOOK_URL=...`
+- **Discord**: Server Settings → Integrations → Webhooks → New Webhook → set `DISCORD_WEBHOOK_URL=...`
+- Verify delivery using the **Test** buttons on the Settings page.
+
 </details>
 
-<details>
-<summary><strong>🎮 Discord Webhook</strong></summary>
+---
 
-1. Open Discord → Go to your server
-2. **Server Settings** → **Integrations** → **Webhooks**
-3. Click **"New Webhook"**
-4. Name it "RivalWatch", select a channel
-5. Click **"Copy Webhook URL"**
-6. Set in `.env`:
-```
-DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/1234567890/xxxxxxxxx
-```
-</details>
+## API Overview
 
-### Optional: Security
+Full interactive Swagger docs live at **`http://localhost:8000/docs`**.
 
-Generate a secure secret key:
-
-```bash
-# Linux/Mac
-openssl rand -hex 32
-
-# Windows PowerShell
-python -c "import secrets; print(secrets.token_hex(32))"
-```
-
-Set it in `.env`:
-```
-SECRET_KEY=your-generated-secret-key-here
-```
-
-### All Environment Variables
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `AI_MODEL` | ✅ | `gpt-5.5` | LLM model name |
-| `OPENAI_API_KEY` | If using OpenAI | — | OpenAI API key |
-| `ANTHROPIC_API_KEY` | If using Claude | — | Anthropic API key |
-| `GEMINI_API_KEY` | If using Gemini | — | Google Gemini API key |
-| `OLLAMA_BASE_URL` | If using Ollama | `http://localhost:11434` | Ollama server URL |
-| `SMTP_HOST` | No | `smtp.gmail.com` | SMTP server |
-| `SMTP_PORT` | No | `587` | SMTP port |
-| `SMTP_USER` | No | — | SMTP username |
-| `SMTP_PASSWORD` | No | — | SMTP password / App Password |
-| `SMTP_FROM` | No | — | Sender email address |
-| `ALERT_EMAIL_TO` | No | — | Recipient email address |
-| `SLACK_WEBHOOK_URL` | No | — | Slack webhook URL |
-| `DISCORD_WEBHOOK_URL` | No | — | Discord webhook URL |
-| `SECRET_KEY` | No | `change-me...` | Session signing key |
-| `DATABASE_URL` | No | `sqlite+aiosqlite:///./data/rivalwatch.db` | Database connection |
-| `LOG_LEVEL` | No | `INFO` | Logging level |
-| `DASHBOARD_URL` | No | `http://localhost:3000` | Dashboard URL (for CORS) |
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `GET` | `/api/system/status` | Safe runtime diagnostics (AI mode, channels, scheduler, DB counts) |
+| `POST` | `/api/system/test-notification` | Test Email, Slack, or Discord delivery |
+| `GET/POST` | `/api/competitors` | List or register competitors |
+| `GET/PUT/DELETE` | `/api/competitors/{id}` | Manage a competitor |
+| `POST` | `/api/competitors/{id}/scan?wait=false` | Trigger non-blocking background scan |
+| `GET` | `/api/competitors/{id}/scan-status` | Poll live scan state & last result |
+| `GET` | `/api/competitors/{id}/report` | Generate HTML competitive report |
+| `GET` | `/api/snapshots/{id}/diff?compare_with={old_id}` | Unified diff between two snapshots |
+| `GET` | `/api/alerts` · `/api/alerts/stats` | Alert feed & priority/type statistics |
+| `GET` | `/api/analytics/overview` · `/comparison` | Dashboard stats & competitor matrix |
+| `POST` | `/api/chat` | Multi-turn AI chat (all or single competitor) |
 
 ---
 
-## 🤖 Using with AI Coding Agents
+## Roadmap
 
-If you want to extend RivalWatch using **Claude Code**, **Cursor**, **Windsurf**, or any AI coding agent, use this prompt:
-
-See [`docs/coding-agent-prompt.md`](docs/coding-agent-prompt.md) for the full prompt.
-
-> **Important**: AI coding agents **cannot** set up your `.env` credentials. You must manually:
-> 1. Copy `.env.example` to `.env`
-> 2. Add your API keys (see [Configuration](#-configuration) above)
-> 3. Then let the coding agent handle the rest
-
----
-
-## 📚 API Documentation
-
-Once running, interactive API docs are available at:
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-
-### Key Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/competitors` | List all competitors |
-| `POST` | `/api/competitors` | Add a competitor |
-| `POST` | `/api/competitors/{id}/scan` | Trigger manual scan |
-| `GET` | `/api/alerts` | Get alert feed |
-| `GET` | `/api/analytics/overview` | Dashboard stats |
-| `POST` | `/api/chat` | AI chat |
+- [x] One-command cross-platform local launcher (no Docker)
+- [x] Zero-key diff fallback + normalized change detection
+- [x] Multi-provider AI engine (OpenAI, Claude, Gemini, Ollama)
+- [x] Background scanning, snapshot diff viewer & HTML reports
+- [x] Live system diagnostics & notification test buttons
+- [x] AI-agent-ready repo (`AGENTS.md`, `CLAUDE.md`, Cursor, Copilot, `llms.txt`)
+- [x] Structured pricing extraction & Recharts analytics charts
+- [x] SWOT generator endpoint & UI tab
+- [x] Alembic database migrations baseline
+- [x] On-demand digest summary rollup & dispatch
+- [x] Sample / demo data seed script (`scripts/seed_demo.py`)
+- [x] Optional Docker files tucked away in [`docs/docker/`](docs/docker/README.md)
+- [x] Annotated screenshots & 5-step visual workflow in [`docs/assets/`](docs/assets/)
+- [ ] Scheduled recurring digest cron & price history trend line
+- [ ] Full screen-recording video walkthrough
 
 ---
 
-## 🗺️ Roadmap
+## Star History
 
-- [x] Core competitor monitoring
-- [x] AI-powered change detection
-- [x] Multi-channel notifications
-- [x] Dashboard with timeline
-- [x] AI Chat Assistant
-- [ ] Competitive SWOT Generator
-- [ ] Price History Charts
-- [ ] Sentiment Analysis (G2, Trustpilot)
-- [ ] Social Media Monitoring
-- [ ] Job Posting Intelligence
-- [ ] App Store Tracker
-- [ ] SEC Filing Monitor
-- [ ] PDF Report Generation
-- [ ] Competitor Tech Stack Detection
-- [ ] Market Positioning Map
-- [ ] Webhook API for custom integrations
+[![Star History Chart](https://api.star-history.com/svg?repos=ImaduddeenKhan/RivalWatch&type=Date)](https://star-history.com/#ImaduddeenKhan/RivalWatch&Date)
 
 ---
 
-## 🤝 Contributing
+## Contributing & Community
 
-We welcome contributions from everyone! Whether you're fixing a typo or building a major feature, your help is valued.
+Contributions of all sizes are welcome!
 
-See [**CONTRIBUTING.md**](CONTRIBUTING.md) for:
-- Development setup
-- Coding standards
-- How to add new data sources
-- Pull request process
-
-**Good first issues** are labeled [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — perfect for your first contribution!
-
----
-
-## 📄 License
-
-[MIT License](LICENSE) — use RivalWatch freely in personal and commercial projects.
+- **Start here**: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Using an AI agent?**: [`AGENTS.md`](AGENTS.md)
+- **Need help?**: [`SUPPORT.md`](SUPPORT.md)
+- **Report a security issue**: [`SECURITY.md`](SECURITY.md)
+- **Code of Conduct**: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
+
+## License
+
+Released under the [MIT License](LICENSE). Use RivalWatch freely in personal and commercial projects.
 
 <div align="center">
 
-**⭐ Star this repo if you find it useful!**
-
-Built with ❤️ by the open source community
+**If RivalWatch saves you hours of competitor tracking, please ⭐ star the repo!**
 
 </div>

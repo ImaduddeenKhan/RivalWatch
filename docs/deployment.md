@@ -1,141 +1,92 @@
 # RivalWatch — Deployment Guide
 
-## Docker Compose (Recommended)
+## Recommended: Local Setup (No Docker Required)
 
-The easiest way to deploy RivalWatch in production.
-
-### Prerequisites
-- Docker and Docker Compose installed
-- A server with at least 2GB RAM
-
-### Steps
+For personal laptops, small teams, and contributors, run RivalWatch directly with Python 3.11+ and Node.js 20+:
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/ImaduddeenKhan/RivalWatch.git
 cd RivalWatch
 
-# 2. Configure environment
-cp .env.example .env
-nano .env  # Edit with your API keys
-
-# 3. Build and start
-docker compose up -d --build
-
-# 4. Check status
-docker compose ps
-docker compose logs -f
+# Windows:
+start.bat
+# macOS / Linux:
+./start.sh
+# Any OS:
+python scripts/run.py
 ```
 
-### Access
-- **Dashboard**: http://your-server:3000
-- **API**: http://your-server:8000
-- **API Docs**: http://your-server:8000/docs
-
-### Updating
+Optional demo data for exploring charts, diffs, pricing, and SWOT immediately:
 
 ```bash
-git pull
-docker compose up -d --build
+backend/.venv/bin/python scripts/seed_demo.py            # macOS/Linux
+backend\.venv\Scripts\python.exe scripts/seed_demo.py    # Windows
 ```
+
+---
 
 ## VPS Deployment (Without Docker)
 
 ### Backend
-
 ```bash
-# Install Python 3.11+
-sudo apt install python3.11 python3.11-venv
-
-# Setup
 cd backend
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-playwright install chromium
-
-# Run with systemd
-sudo tee /etc/systemd/system/rivalwatch-backend.service << EOF
-[Unit]
-Description=RivalWatch Backend API
-After=network.target
-
-[Service]
-Type=simple
-User=rivalwatch
-WorkingDirectory=/opt/RivalWatch/backend
-EnvironmentFile=/opt/RivalWatch/.env
-ExecStart=/opt/RivalWatch/backend/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl enable rivalwatch-backend
-sudo systemctl start rivalwatch-backend
+playwright install chromium --with-deps
+alembic upgrade head
 ```
 
-### Dashboard
+Run with systemd binding to `127.0.0.1:8000` behind a reverse proxy (HTTPS + authentication recommended when exposing publicly).
 
+### Dashboard
 ```bash
 cd dashboard
-npm install
-npm run build
-
-# Run with systemd
-sudo tee /etc/systemd/system/rivalwatch-dashboard.service << EOF
-[Unit]
-Description=RivalWatch Dashboard
-After=rivalwatch-backend.service
-
-[Service]
-Type=simple
-User=rivalwatch
-WorkingDirectory=/opt/RivalWatch/dashboard
-Environment=NEXT_PUBLIC_API_URL=http://localhost:8000
-ExecStart=/usr/bin/npm start
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl enable rivalwatch-dashboard
-sudo systemctl start rivalwatch-dashboard
+npm ci
+NEXT_PUBLIC_API_URL=https://your-domain.com npm run build
+npm start
 ```
 
 ### Nginx Reverse Proxy
-
 ```nginx
 server {
     listen 80;
     server_name rivalwatch.yourdomain.com;
 
     location / {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }
 
     location /api/ {
-        proxy_pass http://localhost:8000;
+        proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }
 }
 ```
 
-## Upgrading to PostgreSQL
+> **Security note**: RivalWatch has no built-in user authentication yet. If hosting on a public server, protect it with HTTP Basic Auth, Tailscale, Cloudflare Access, or VPN.
 
-If you outgrow SQLite, switch to PostgreSQL:
+---
 
-1. Install PostgreSQL and create a database
-2. Update `.env`:
-   ```
-   DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/rivalwatch
-   ```
-3. Add `asyncpg` to requirements: `pip install asyncpg`
-4. Run migrations: `alembic upgrade head`
+## Optional Docker Setup
+
+Docker files are tucked away in [`docs/docker/`](docker/README.md) as an optional alternative:
+
+```bash
+cp .env.example .env
+docker compose -f docs/docker/docker-compose.yml up -d --build
+```
+
+---
+
+## Database Migrations
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+To migrate to PostgreSQL, install `asyncpg`, update `DATABASE_URL` in `.env`, and run `alembic upgrade head`.

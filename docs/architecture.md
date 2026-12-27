@@ -1,99 +1,60 @@
 # RivalWatch — Architecture
 
-## System Overview
+RivalWatch is an open-source, **local-first (no Docker required)** competitor intelligence platform organized around four clean layers:
 
-RivalWatch is a real-time competitor intelligence platform built with a clean separation between:
-
-1. **Data Acquisition** — Crawl4AI scrapes competitor websites
-2. **Intelligence** — LLMs analyze changes and generate insights
-3. **Orchestration** — APScheduler manages monitoring jobs
-4. **Delivery** — Multi-channel notifications and a dashboard
+1. **Data Acquisition** — Crawl4AI + Playwright renders JavaScript pages using a shared browser with retries and SSRF URL validation.
+2. **Change Detection & Intelligence** — Normalized SHA-256 hashing filters whitespace noise, then sends compact unified diffs to LiteLLM (OpenAI, Claude, Gemini, Ollama) — or runs a zero-key heuristic fallback (`diff_fallback` mode).
+3. **Orchestration** — In-process APScheduler manages per-competitor monitoring intervals (rebuilt from SQLite on startup) with non-blocking background manual scans and immediate initial scans on competitor creation.
+4. **Delivery** — Next.js 16 dashboard, REST API, HTML reports, digest rollups, and HTML-escaped Email/Slack/Discord alerts.
 
 ## Data Flow
 
-```
-User adds competitor via Dashboard
-        │
-        ▼
-  FastAPI creates DB record
-  + registers APScheduler job
-        │
-        ▼
-  Scheduler triggers scan
-  (configurable interval)
-        │
-        ▼
-  Crawl4AI scrapes URLs
-  (Playwright renders JS)
-        │
-        ▼
-  Content hash comparison
-  (fast, no AI cost)
-        │
-        ├── No changes → Log & skip
-        │
-        ▼
-  AI Change Analysis
-  (LiteLLM → any provider)
-        │
-        ▼
-  Create Alert + Snapshot
-  in SQLite database
-        │
-        ▼
-  Send Notifications
-  (Email / Slack / Discord)
-        │
-        ▼
-  Dashboard shows alert
-  in real-time feed
+```mermaid
+flowchart TD
+    Add["User adds competitor via Dashboard / API"] --> Val["SSRF URL validation (validate_http_url)"]
+    Val --> DB[("SQLite (anchored to BACKEND_ROOT)")]
+    Val --> Job["APScheduler interval job + immediate background scan"]
+    Job --> Scrape["Crawl4AI + Playwright (shared browser + retries)"]
+    Scrape --> Hash["Normalized SHA-256 comparison"]
+    Hash -->|Unchanged| Snap["Save Snapshot (has_changes=false)"]
+    Hash -->|Changed| CheckAI{"AI key configured?"}
+    CheckAI -->|Yes| LLM["LiteLLM unified diff analysis"]
+    CheckAI -->|No / Error| Fallback["Heuristic diff + keyword priority"]
+    LLM --> Alert["Create Snapshot + Alert"]
+    Fallback --> Alert
+    Alert --> Notify["Email / Slack / Discord notifier"]
 ```
 
-## Technology Choices
-
-### Why Crawl4AI?
-- LLM-based content extraction is "self-healing"
-- When competitors redesign their website, the scraper doesn't break
-- Clean markdown output is perfect for LLM analysis
-- Built-in Playwright browser rendering for JavaScript-heavy sites
-
-### Why LiteLLM?
-- One `completion()` API for 100+ LLM providers
-- Users just set the model name in `.env`
-- No separate integration code per provider
-
-### Why APScheduler?
-- In-process scheduler, no Redis/RabbitMQ needed
-- Persistent jobs survive restarts
-- Per-competitor cron-like scheduling
-- Perfect for single-node deployment
-
-### Why SQLite?
-- Zero configuration
-- No separate database server
-- Portable — entire database is one file
-- Perfect for small-to-medium team usage
-- Easy to upgrade to PostgreSQL later if needed
-
-## Database Schema
+## Database Schema (Managed with Alembic)
 
 | Table | Purpose |
-|-------|---------|
-| `competitors` | Monitored companies with their config |
-| `snapshots` | Point-in-time page captures for history |
-| `alerts` | Detected changes with priority/type |
-| `analyses` | AI-generated insights (SWOT, pricing, etc.) |
+|---|---|
+| `competitors` | Monitored companies, URLs, cadence, and status |
+| `snapshots` | Point-in-time markdown captures and content hashes |
+| `alerts` | Detected changes with priority, type, and read state |
+| `analyses` | Saved pricing extractions and SWOT analyses (AI or heuristic fallback) |
 
-## API Architecture
+Initial baseline migration lives at `backend/alembic/versions/0001_initial_schema.py`.
 
-All endpoints are under `/api/` prefix:
+## Key API Endpoints
+
+All endpoints are mounted under `/api` (full Swagger UI at `http://localhost:8000/docs`):
 
 | Route | Purpose |
-|-------|---------|
-| `GET/POST /api/competitors` | List/create competitors |
-| `GET/PUT/DELETE /api/competitors/{id}` | CRUD operations |
-| `POST /api/competitors/{id}/scan` | Trigger immediate scan |
-| `GET /api/snapshots/competitor/{id}` | Snapshot history |
-| `GET /api/alerts` | Alert feed with filters |
-| `GET /api/analytics/overview` | Dashboard stats |
-| `POST /api/chat` | AI chat interface |
+|---|---|
+| `GET /health` | Service health check |
+| `GET /api/system/status` | Safe diagnostics (AI mode, channels, scheduler, DB counts) |
+| `POST /api/system/test-notification` | Test Email, Slack, or Discord delivery |
+| `GET/POST /api/competitors` | List / create competitors |
+| `GET/PUT/DELETE /api/competitors/{id}` | Manage a competitor |
+| `POST /api/competitors/{id}/scan?wait=false` | Non-blocking background scan |
+| `GET /api/competitors/{id}/scan-status` | Live scan state & latest result |
+| `GET /api/competitors/{id}/report` | HTML intelligence report |
+| `GET /api/competitors/{id}/analyses` | List saved pricing & SWOT analyses |
+| `POST /api/competitors/{id}/analyze/pricing` | Extract pricing plans |
+| `POST /api/competitors/{id}/analyze/swot` | Generate SWOT analysis |
+| `GET /api/snapshots/{id}/diff?compare_with={old_id}` | Unified diff between snapshots |
+| `GET /api/alerts` · `DELETE /api/alerts/{id}` · `/stats` | Alert feed & stats |
+| `GET /api/analytics/overview` · `/comparison` | Dashboard stats & matrix |
+| `GET /api/analytics/digest` · `POST /api/analytics/digest/send` | Preview / dispatch digest rollup |
+| `POST /api/chat` | Multi-turn AI chat (global or competitor-scoped) |

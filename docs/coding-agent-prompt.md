@@ -1,59 +1,36 @@
 # RivalWatch — Coding Agent Prompt
 
-Use this prompt when working with AI coding agents (Claude Code, Cursor, Windsurf, GitHub Copilot Workspace, etc.) to make changes to RivalWatch.
+RivalWatch is **agent-ready out of the box**. All primary rules, architecture details, and exact test commands live in [`AGENTS.md`](../AGENTS.md) at the repository root.
 
----
+## Copy-Paste Setup Prompt
 
-## Prompt
-
-```
-You are working on RivalWatch, an open-source real-time competitor intelligence platform.
-
-## Tech Stack
-- Backend: Python 3.11+ / FastAPI / SQLAlchemy (async) / SQLite
-- Scraping: Crawl4AI + Playwright
-- AI: LiteLLM (multi-provider: OpenAI, Claude, Gemini, Ollama)
-- Scheduler: APScheduler
-- Frontend: Next.js 15 / TypeScript / Tailwind CSS / shadcn/ui
-- Notifications: Email (SMTP) / Slack / Discord webhooks
-
-## Project Structure
-- `/backend/app/` — FastAPI application
-  - `config.py` — Pydantic Settings (loads .env)
-  - `database.py` — Async SQLAlchemy setup
-  - `models/` — SQLAlchemy ORM models
-  - `schemas/` — Pydantic request/response schemas
-  - `api/` — API route handlers
-  - `services/` — Business logic (scraper, AI engine, scheduler, notifier)
-  - `utils/` — Helpers
-- `/dashboard/src/` — Next.js frontend
-  - `app/` — App Router pages
-  - `components/` — React components
-  - `lib/` — API client, utilities
-  - `types/` — TypeScript type definitions
-- `/docs/` — Extended documentation
-
-## Key Patterns
-- All database operations are async (aiosqlite)
-- Services are singleton instances (import and use directly)
-- AI calls go through LiteLLM for provider-agnostic support
-- Change detection is two-phase: content hash (fast) then AI analysis (if changed)
-- The scheduler runs scanning pipelines: scrape → detect → analyze → alert → notify
-
-## Important Notes
-- The .env file must be created manually by copying .env.example
-- API keys (OpenAI, Anthropic, Gemini) must be obtained by the user
-- Slack/Discord webhooks must be created manually in those platforms
-- Gmail SMTP requires an App Password (not regular password)
-- The SQLite database auto-creates on first startup
+```text
+Read AGENTS.md and llms.txt in this repository.
+1. Set up RivalWatch locally using `python scripts/run.py --no-browser` (no Docker).
+2. Verify `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/api/system/status` return 200.
+3. Tell me the local Dashboard and API Docs URLs and whether AI is running in `ai` or `diff_fallback` mode.
+4. Do not ask me to paste API keys into chat — remind me where to add them locally in `.env`.
 ```
 
----
+## Copy-Paste Feature Development Prompt
 
-## Tips for Coding Agents
+```text
+Read AGENTS.md (and dashboard/AGENTS.md if touching frontend code).
+Implement: <describe feature here>.
 
-1. **Backend changes**: Always update both the model (SQLAlchemy) and schema (Pydantic) when adding new fields
-2. **New API endpoints**: Add to the appropriate file in `backend/app/api/` and register in `router.py`
-3. **New data sources**: Follow the pattern in `scraper.py` — add a method, then add AI prompts in `ai_engine.py`
-4. **Dashboard components**: Use shadcn/ui components and follow the dark theme design system
-5. **Environment variables**: Add new ones to both `config.py` (Settings class) and `.env.example`
+Requirements:
+- Keep RivalWatch runnable locally without Docker.
+- Preserve diff-fallback behavior when no AI key is configured.
+- Validate any external URLs with validate_http_url().
+- Run and pass:
+  - backend: `ruff check .`, `mypy app/`, `pytest -v --tb=short`
+  - dashboard: `npx tsc --noEmit`, `npx eslint . --max-warnings=0`, `npm run build`
+```
+
+## Tool Integration Files
+
+- [`AGENTS.md`](../AGENTS.md) — Universal single source of truth
+- [`CLAUDE.md`](../CLAUDE.md) — Claude Code pointer (`@AGENTS.md`)
+- [`.cursor/rules/rivalwatch.mdc`](../.cursor/rules/rivalwatch.mdc) — Cursor rules
+- [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) — GitHub Copilot instructions
+- [`llms.txt`](../llms.txt) — Compact LLM/agent documentation index

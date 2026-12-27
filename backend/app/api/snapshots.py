@@ -6,8 +6,6 @@ Endpoints for viewing snapshot history and comparing page versions.
 
 from __future__ import annotations
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +21,7 @@ router = APIRouter()
 @router.get("/competitor/{competitor_id}", response_model=list[SnapshotResponse])
 async def list_snapshots(
     competitor_id: int,
-    url: Optional[str] = Query(None, description="Filter by specific URL"),
+    url: str | None = Query(None, description="Filter by specific URL"),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
 ):

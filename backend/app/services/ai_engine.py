@@ -8,25 +8,18 @@ Supports OpenAI, Anthropic, Google Gemini, and Ollama (local).
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+import os
+from typing import Any
 
 import litellm
 
 from app.config import settings
-from app.utils.helpers import get_logger, truncate
+from app.utils.helpers import build_unified_diff, get_logger, truncate
 
 logger = get_logger(__name__)
 
-# Configure LiteLLM
-litellm.set_verbose = False
-
-# Set API keys from settings
-if settings.openai_api_key:
-    litellm.openai_key = settings.openai_api_key
-if settings.anthropic_api_key:
-    litellm.anthropic_key = settings.anthropic_api_key
-if settings.gemini_api_key:
-    litellm.gemini_key = settings.gemini_api_key
+# Keep LiteLLM output concise in production logs
+litellm.suppress_debug_info = True
 
 
 class AIEngine:
@@ -34,12 +27,50 @@ class AIEngine:
     AI analysis engine using LiteLLM for multi-provider support.
 
     One unified interface for OpenAI, Claude, Gemini, and Ollama.
-    Users just set AI_MODEL in .env and it works.
+    Users just set AI_MODEL (and matching API key) in .env and it works.
     """
 
     def __init__(self, model: str = ""):
-        self.model = model or settings.ai_model
+        self._explicit_model = model
         logger.info(f"AI Engine initialized with model: {self.model}")
+
+    @property
+    def model(self) -> str:
+        return self._explicit_model or settings.ai_model
+
+    @property
+    def provider(self) -> str:
+        model = (self.model or "").lower()
+        if model.startswith("ollama/"):
+            return "ollama"
+        if model.startswith("gemini/") or "gemini" in model:
+            return "gemini"
+        if model.startswith("anthropic/") or model.startswith("claude"):
+            return "anthropic"
+        return "openai"
+
+    def _get_api_key(self) -> str | None:
+        provider = self.provider
+        if provider == "openai":
+            return settings.openai_api_key or os.getenv("OPENAI_API_KEY") or None
+        if provider == "anthropic":
+            return settings.anthropic_api_key or os.getenv("ANTHROPIC_API_KEY") or None
+        if provider == "gemini":
+            return settings.gemini_api_key or os.getenv("GEMINI_API_KEY") or None
+        return None
+
+    def is_configured(self) -> bool:
+        """Return True when the active AI provider has usable credentials."""
+        if self.provider == "ollama":
+            return bool(settings.ollama_base_url)
+        return bool(self._get_api_key())
+
+    def _parse_json_response(self, text: str) -> dict[str, Any]:
+        cleaned = text.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned
+            cleaned = cleaned.rsplit("```", 1)[0]
+        return dict(json.loads(cleaned.strip()))
 
     async def _complete(
         self,
@@ -47,6 +78,7 @@ class AIEngine:
         user_prompt: str,
         temperature: float = 0.3,
         max_tokens: int = 2000,
+        history: list[dict[str, str]] | None = None,
     ) -> tuple[str, int]:
         """
         Send a completion request to the configured LLM.
@@ -54,28 +86,42 @@ class AIEngine:
         Returns:
             Tuple of (response_text, tokens_used)
         """
+        if not self.is_configured():
+            raise RuntimeError(
+                f"AI provider '{self.provider}' is not configured. "
+                "Add the matching API key to .env to enable AI analysis."
+            )
+
         try:
-            # Build kwargs for LiteLLM
+            messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+            if history:
+                for turn in history[-8:]:
+                    role = turn.get("role", "")
+                    content = turn.get("content", "")
+                    if role in {"user", "assistant"} and content:
+                        messages.append({"role": role, "content": content})
+            messages.append({"role": "user", "content": user_prompt})
+
             kwargs: dict[str, Any] = {
                 "model": self.model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
+                "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens,
             }
 
-            # Add Ollama base URL if using Ollama
-            if self.model.startswith("ollama/"):
+            if self.provider == "ollama":
                 kwargs["api_base"] = settings.ollama_base_url
+            else:
+                api_key = self._get_api_key()
+                if api_key:
+                    kwargs["api_key"] = api_key
 
             response = await litellm.acompletion(**kwargs)
 
             text = response.choices[0].message.content or ""
             tokens = response.usage.total_tokens if response.usage else 0
 
-            logger.info(f"AI completion: {tokens} tokens used")
+            logger.info(f"AI completion: {tokens} tokens used ({self.model})")
             return text, tokens
 
         except Exception as e:
@@ -92,10 +138,12 @@ class AIEngine:
         """
         Analyze changes between two snapshots of a competitor's page.
 
-        Returns structured analysis with change type, priority, and summary.
+        Sends a compact unified diff instead of truncating full pages so changes
+        anywhere on long pricing/product pages are caught accurately.
         """
-        system_prompt = """You are a competitive intelligence analyst. Compare two versions of a 
-competitor's web page and identify meaningful business changes.
+        system_prompt = """You are a competitive intelligence analyst. Compare a unified diff of a
+competitor's web page and identify meaningful business changes (ignore timestamps, cookie banners,
+minor typos, or navigation noise).
 
 Respond in valid JSON with this structure:
 {
@@ -113,27 +161,25 @@ Respond in valid JSON with this structure:
 
 If no significant changes, set has_significant_changes to false and provide minimal details."""
 
+        diff_text = build_unified_diff(old_content, new_content, max_chars=8000)
+        if not diff_text:
+            diff_text = (
+                f"PREVIOUS:\n{truncate(old_content, 3000)}\n\n"
+                f"CURRENT:\n{truncate(new_content, 3000)}"
+            )
+
         user_prompt = f"""Competitor: {competitor_name}
 URL: {url}
 
-=== PREVIOUS VERSION ===
-{truncate(old_content, 3000)}
+=== UNIFIED DIFF ===
+{diff_text}
 
-=== CURRENT VERSION ===
-{truncate(new_content, 3000)}
-
-Analyze the changes between these two versions."""
+Analyze the business significance of these changes."""
 
         text, tokens = await self._complete(system_prompt, user_prompt)
 
         try:
-            # Try to parse JSON from the response
-            # Handle markdown code blocks
-            cleaned = text.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned
-                cleaned = cleaned.rsplit("```", 1)[0]
-            result = json.loads(cleaned)
+            result = self._parse_json_response(text)
             result["model_used"] = self.model
             result["tokens_used"] = tokens
             return result
@@ -152,8 +198,8 @@ Analyze the changes between these two versions."""
 
     async def generate_swot(self, competitor_data: dict[str, Any]) -> dict[str, Any]:
         """Generate a SWOT analysis for a competitor."""
-        system_prompt = """You are a strategic business analyst. Generate a SWOT analysis based on 
-the competitor data provided. 
+        system_prompt = """You are a strategic business analyst. Generate a SWOT analysis based on
+the competitor data provided.
 
 Respond in valid JSON:
 {
@@ -169,11 +215,7 @@ Respond in valid JSON:
         text, tokens = await self._complete(system_prompt, user_prompt, max_tokens=3000)
 
         try:
-            cleaned = text.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned
-                cleaned = cleaned.rsplit("```", 1)[0]
-            result = json.loads(cleaned)
+            result = self._parse_json_response(text)
             result["model_used"] = self.model
             result["tokens_used"] = tokens
             return result
@@ -182,7 +224,7 @@ Respond in valid JSON:
 
     async def analyze_pricing(self, pricing_content: str, competitor_name: str) -> dict[str, Any]:
         """Extract and analyze pricing information from page content."""
-        system_prompt = """You are a pricing analyst. Extract pricing information from the 
+        system_prompt = """You are a pricing analyst. Extract pricing information from the
 competitor's pricing page content.
 
 Respond in valid JSON:
@@ -203,16 +245,15 @@ Respond in valid JSON:
     "currency": "USD"
 }"""
 
-        user_prompt = f"Competitor: {competitor_name}\n\nPricing page content:\n{truncate(pricing_content, 4000)}"
+        user_prompt = (
+            f"Competitor: {competitor_name}\n\n"
+            f"Pricing page content:\n{truncate(pricing_content, 6000)}"
+        )
 
         text, tokens = await self._complete(system_prompt, user_prompt, max_tokens=3000)
 
         try:
-            cleaned = text.strip()
-            if cleaned.startswith("```"):
-                cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned
-                cleaned = cleaned.rsplit("```", 1)[0]
-            result = json.loads(cleaned)
+            result = self._parse_json_response(text)
             result["model_used"] = self.model
             result["tokens_used"] = tokens
             return result
@@ -223,6 +264,7 @@ Respond in valid JSON:
         self,
         message: str,
         context: str = "",
+        history: list[dict[str, str]] | None = None,
     ) -> tuple[str, str]:
         """
         Chat with the AI about competitors.
@@ -230,11 +272,12 @@ Respond in valid JSON:
         Args:
             message: User's question
             context: Additional context about competitors
+            history: Optional recent conversation turns
 
         Returns:
             Tuple of (response_text, model_used)
         """
-        system_prompt = """You are RivalWatch AI, a competitive intelligence assistant. 
+        system_prompt = """You are RivalWatch AI, a competitive intelligence assistant.
 You help users understand their competitors based on the data collected by the monitoring system.
 
 Be concise, actionable, and data-driven. When referencing specific data points, cite the source.
@@ -244,7 +287,13 @@ If you don't have enough data to answer, say so clearly and suggest what monitor
         if context:
             user_prompt = f"Context about competitors:\n{context}\n\nUser question: {message}"
 
-        text, tokens = await self._complete(system_prompt, user_prompt, temperature=0.5, max_tokens=2000)
+        text, _tokens = await self._complete(
+            system_prompt,
+            user_prompt,
+            temperature=0.5,
+            max_tokens=2000,
+            history=history,
+        )
         return text, self.model
 
 

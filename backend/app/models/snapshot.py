@@ -6,10 +6,9 @@ Stores point-in-time captures of competitor pages.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, JSON
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -28,17 +27,17 @@ class Snapshot(Base):
 
     # Content
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    raw_content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    extracted_data: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    page_title: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
+    raw_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extracted_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    page_title: Mapped[str | None] = mapped_column(String(1024), nullable=True)
 
     # Change tracking
     has_changes: Mapped[bool] = mapped_column(default=False)
-    change_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    change_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Metadata
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
 
     # Relationships

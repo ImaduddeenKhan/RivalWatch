@@ -1,0 +1,9 @@
+---
+description: Core RivalWatch repository rules, setup commands, and architecture guidelines
+globs: ["**/*"]
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` at the repository root as the single source of truth for RivalWatch architecture, setup, security, and verification commands.
+
+When editing frontend code under `dashboard/`, also follow `dashboard/AGENTS.md` for Next.js 16 and React 19 conventions.

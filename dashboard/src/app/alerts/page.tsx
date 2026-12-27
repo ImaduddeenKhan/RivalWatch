@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Bell,
   Check,
   CheckCheck,
   ExternalLink,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
-import { getAlerts, getAlertStats, markAlertRead, markAllAlertsRead } from "@/lib/api";
+import {
+  deleteAlert,
+  getAlerts,
+  getAlertStats,
+  markAlertRead,
+  markAllAlertsRead,
+} from "@/lib/api";
 import type { Alert, AlertStats } from "@/types";
 import {
   formatRelativeTime,
@@ -21,49 +27,86 @@ export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [stats, setStats] = useState<AlertStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("");
 
-  useEffect(() => {
-    fetchData();
-  }, [filter]);
-
-  async function fetchData() {
-    setLoading(true);
+  const fetchData = useCallback(async () => {
     try {
-      const params: Record<string, unknown> = { limit: 100 };
+      const params: Parameters<typeof getAlerts>[0] = { limit: 100 };
       if (filter) params.priority = filter;
 
       const [alertsData, statsData] = await Promise.all([
-        getAlerts(params as Parameters<typeof getAlerts>[0]),
+        getAlerts(params),
         getAlertStats(),
       ]);
       setAlerts(alertsData);
       setStats(statsData);
-    } catch (error) {
-      console.error("Failed to fetch alerts:", error);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fetch alerts.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [filter]);
+
+  useEffect(() => {
+    let active = true;
+    const params: Parameters<typeof getAlerts>[0] = { limit: 100 };
+    if (filter) params.priority = filter;
+
+    Promise.all([getAlerts(params), getAlertStats()])
+      .then(([alertsData, statsData]) => {
+        if (!active) return;
+        setAlerts(alertsData);
+        setStats(statsData);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to fetch alerts.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [filter]);
 
   async function handleMarkRead(id: number) {
     try {
       await markAlertRead(id);
-      setAlerts(
-        alerts.map((a) => (a.id === id ? { ...a, is_read: true } : a))
+      setAlerts((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, is_read: true } : a))
       );
-    } catch (error) {
-      console.error("Failed to mark alert read:", error);
+      setStats((prev) =>
+        prev ? { ...prev, unread: Math.max(0, prev.unread - 1) } : prev
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to mark alert read."
+      );
+    }
+  }
+
+  async function handleDelete(id: number) {
+    try {
+      await deleteAlert(id);
+      await fetchData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete alert.");
     }
   }
 
   async function handleMarkAllRead() {
     try {
       await markAllAlertsRead();
-      setAlerts(alerts.map((a) => ({ ...a, is_read: true })));
-      fetchData();
-    } catch (error) {
-      console.error("Failed to mark all read:", error);
+      await fetchData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to mark all alerts read."
+      );
     }
   }
 
@@ -88,17 +131,19 @@ export default function AlertsPage() {
         </button>
       </div>
 
+      {error && (
+        <div className="rounded-lg border border-red-800/60 bg-red-950/30 px-4 py-3 text-xs text-red-300">
+          {error}
+        </div>
+      )}
+
       {/* Stats Filter Cards */}
       {stats && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {(
-            ["critical", "high", "medium", "low"] as const
-          ).map((priority) => (
+          {(["critical", "high", "medium", "low"] as const).map((priority) => (
             <button
               key={priority}
-              onClick={() =>
-                setFilter(filter === priority ? "" : priority)
-              }
+              onClick={() => setFilter(filter === priority ? "" : priority)}
               className={cn(
                 "contrast-card p-4 text-center transition-all cursor-pointer",
                 filter === priority && "border-white bg-zinc-900"
@@ -148,7 +193,6 @@ export default function AlertsPage() {
                 !alert.is_read && "border-l-4 border-l-amber-500 bg-zinc-950/80"
               )}
             >
-              {/* Badge */}
               <div className="mt-0.5 shrink-0">
                 <span
                   className={cn(
@@ -160,7 +204,6 @@ export default function AlertsPage() {
                 </span>
               </div>
 
-              {/* Content */}
               <div className="flex-1 min-w-0">
                 <p
                   className={cn(
@@ -173,7 +216,7 @@ export default function AlertsPage() {
                 <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
                   {alert.summary}
                 </p>
-                <div className="mt-2.5 flex items-center gap-3 text-[11px] font-mono text-zinc-500">
+                <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] font-mono text-zinc-500">
                   <span className="font-bold text-zinc-300">
                     {alert.competitor_name}
                   </span>
@@ -198,16 +241,24 @@ export default function AlertsPage() {
                 </div>
               </div>
 
-              {/* Action */}
-              {!alert.is_read && (
+              <div className="flex shrink-0 gap-1">
+                {!alert.is_read && (
+                  <button
+                    onClick={() => handleMarkRead(alert.id)}
+                    title="Mark as read"
+                    className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-zinc-700 hover:text-emerald-400"
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+                )}
                 <button
-                  onClick={() => handleMarkRead(alert.id)}
-                  title="Mark as read"
-                  className="shrink-0 rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-zinc-700 hover:text-emerald-400"
+                  onClick={() => handleDelete(alert.id)}
+                  title="Delete alert"
+                  className="rounded border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:border-zinc-700 hover:text-red-400"
                 >
-                  <Check className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" />
                 </button>
-              )}
+              </div>
             </div>
           ))}
         </div>

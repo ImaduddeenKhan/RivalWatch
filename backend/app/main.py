@@ -11,9 +11,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.router import api_router
 from app.config import settings
 from app.database import init_db
-from app.api.router import api_router
+from app.services.ai_engine import ai_engine
 from app.services.scheduler import scheduler_service
 from app.utils.helpers import get_logger
 
@@ -23,18 +24,16 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan: startup and shutdown events."""
-    # ── Startup ──────────────────────────────────
     logger.info("🔭 RivalWatch starting up...")
 
-    # Initialize database tables
     await init_db()
     logger.info("✅ Database initialized")
 
-    # Start the scheduler
     await scheduler_service.start()
     logger.info("✅ Scheduler started")
 
-    logger.info(f"✅ AI Model: {settings.ai_model}")
+    ai_status = f"{ai_engine.model} ({ai_engine.provider})" if ai_engine.is_configured() else "diff fallback (no API key)"
+    logger.info(f"✅ AI Engine: {ai_status}")
     logger.info(f"✅ Dashboard URL: {settings.dashboard_url}")
     logger.info(
         f"✅ Notifications: "
@@ -45,13 +44,11 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # ── Shutdown ─────────────────────────────────
     logger.info("🔭 RivalWatch shutting down...")
     scheduler_service.stop()
     logger.info("✅ Scheduler stopped")
 
 
-# Create FastAPI app
 app = FastAPI(
     title="RivalWatch",
     description="🔭 Real-Time Competitor Intelligence Platform — Open Source",
@@ -61,12 +58,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         settings.dashboard_url,
         "http://localhost:3000",
+        "http://127.0.0.1:3000",
         "http://localhost:3001",
     ],
     allow_credentials=True,

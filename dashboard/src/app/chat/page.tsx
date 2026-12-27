@@ -1,16 +1,26 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Send, Bot, User, Terminal } from "lucide-react";
-import { sendChatMessage } from "@/lib/api";
-import type { ChatMessage } from "@/types";
+import { getCompetitors, sendChatMessage } from "@/lib/api";
+import type { ChatMessage, Competitor } from "@/types";
 import { cn } from "@/lib/utils";
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [competitors, setCompetitors] = useState<Competitor[]>([]);
+  const [selectedCompetitorId, setSelectedCompetitorId] = useState<string>("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    getCompetitors(1, 100)
+      .then((res) => setCompetitors(res.items))
+      .catch(() => {
+        // Non-blocking: chat can still run in general scope
+      });
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({
@@ -29,12 +39,24 @@ export default function ChatPage() {
       timestamp: new Date(),
     };
 
+    const historyPayload = messages.slice(-8).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setLoading(true);
 
     try {
-      const response = await sendChatMessage(userMessage.content);
+      const compId = selectedCompetitorId
+        ? Number(selectedCompetitorId)
+        : undefined;
+      const response = await sendChatMessage(
+        userMessage.content,
+        compId,
+        historyPayload
+      );
 
       const assistantMessage: ChatMessage = {
         role: "assistant",
@@ -45,11 +67,14 @@ export default function ChatPage() {
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
-    } catch (error) {
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Verify the backend server is running and your AI provider key is set in .env.";
       const errorMessage: ChatMessage = {
         role: "assistant",
-        content:
-          "AI Query Error: Please verify backend server status and ensure your AI provider key is set in .env.",
+        content: `AI Query Error: ${message}`,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);
@@ -68,13 +93,27 @@ export default function ChatPage() {
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col">
       {/* Header */}
-      <div className="mb-4 border-b border-zinc-800 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          AI Intelligence Terminal
-        </h1>
-        <p className="mt-1 text-xs font-mono text-zinc-400">
-          Query competitor data & market shifts in natural language
-        </p>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-zinc-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            AI Intelligence Terminal
+          </h1>
+          <p className="mt-1 text-xs font-mono text-zinc-400">
+            Query competitor data & market shifts in natural language
+          </p>
+        </div>
+        <select
+          value={selectedCompetitorId}
+          onChange={(e) => setSelectedCompetitorId(e.target.value)}
+          className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs font-mono text-zinc-200 outline-none focus:border-zinc-600"
+        >
+          <option value="">All competitors</option>
+          {competitors.map((c) => (
+            <option key={c.id} value={c.id}>
+              Scope: {c.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Chat Container */}
@@ -91,7 +130,8 @@ export default function ChatPage() {
               RivalWatch Intelligence Prompt
             </h2>
             <p className="mt-1 max-w-sm text-xs font-mono text-zinc-500">
-              Ask direct queries about competitors, pricing modifications, feature launches, or market movements.
+              Ask direct queries about competitors, pricing modifications,
+              feature launches, or market movements.
             </p>
             <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {suggestedQuestions.map((q) => (

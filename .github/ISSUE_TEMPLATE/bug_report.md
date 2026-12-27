@@ -10,9 +10,10 @@ assignees: []
 A clear and concise description of what the bug is.
 
 ## Steps to Reproduce
-1. Go to '...'
-2. Click on '...'
-3. See error
+1. Start RivalWatch using (`start.bat`, `./start.sh`, `python scripts/run.py`, or manual)
+2. Go to '...'
+3. Click on '...'
+4. See error
 
 ## Expected Behavior
 A clear description of what you expected to happen.
@@ -20,24 +21,23 @@ A clear description of what you expected to happen.
 ## Actual Behavior
 What actually happened instead.
 
-## Screenshots / Logs
-If applicable, add screenshots or paste relevant log output.
+## Diagnostics / Logs
+If applicable, paste logs and the output of `http://localhost:8000/api/system/status` (no secrets are included in that endpoint).
 
 <details>
 <summary>Log Output</summary>
 
-```
+```text
 Paste logs here
 ```
 </details>
 
 ## Environment
-- **OS:** [e.g., Ubuntu 24.04, macOS 15, Windows 11]
-- **Python version:** [e.g., 3.11.9]
-- **Node.js version:** [e.g., 20.x]
-- **Docker version:** [e.g., 27.x] (if using Docker)
-- **AI Provider:** [e.g., OpenAI gpt-5.5, Ollama llama3]
+- **OS:** [e.g., Windows 11, macOS 15, Ubuntu 24.04]
+- **Python version:** [e.g., 3.12.x]
+- **Node.js version:** [e.g., 22.x]
+- **AI Mode:** [e.g., diff_fallback / openai gpt-4o-mini / gemini / ollama]
 - **RivalWatch version:** [e.g., v0.1.0 or commit hash]
 
 ## Additional Context
-Add any other context about the problem here.
+Add any other context or screenshots about the problem here.

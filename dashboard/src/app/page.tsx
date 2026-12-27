@@ -11,6 +11,7 @@ import {
   Zap,
   ArrowUpRight,
 } from "lucide-react";
+import Link from "next/link";
 import { getDashboardOverview, getAlerts } from "@/lib/api";
 import type { DashboardOverview, Alert } from "@/types";
 import { formatRelativeTime, getPriorityBadge } from "@/lib/utils";
@@ -52,23 +53,39 @@ export default function DashboardPage() {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function fetchData() {
       try {
         const [overviewData, alertsData] = await Promise.all([
           getDashboardOverview(),
           getAlerts({ limit: 5, is_read: false }),
         ]);
-        setOverview(overviewData);
-        setRecentAlerts(alertsData);
-      } catch (error) {
-        console.error("Failed to fetch dashboard data:", error);
+        if (active) {
+          setOverview(overviewData);
+          setRecentAlerts(alertsData);
+          setError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Could not connect to the RivalWatch API."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchData();
+    const timer = setInterval(fetchData, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   if (loading) {
@@ -95,12 +112,18 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-300">
-          <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-dot" />
+          <div className={`h-2 w-2 rounded-full ${error ? "bg-red-500" : "bg-emerald-500 animate-pulse-dot"}`} />
           <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-            System Active
+            {error ? "API Unreachable" : "System Active"}
           </span>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-800/60 bg-red-950/30 px-4 py-3 text-xs text-red-300">
+          <strong className="font-semibold">Backend connection error:</strong> {error}. Make sure the FastAPI server is running on <code className="rounded bg-black/50 px-1">http://localhost:8000</code>.
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -128,7 +151,7 @@ export default function DashboardPage() {
         <StatCard
           icon={Activity}
           label="24H Scans"
-          value={overview?.alerts_today ?? 0}
+          value={overview?.snapshots_today ?? 0}
           accent="bg-emerald-950/40 border-emerald-800/60 text-emerald-400"
           indicatorColor="bg-emerald-500"
         />
@@ -145,12 +168,12 @@ export default function DashboardPage() {
                 Recent Alerts
               </h2>
             </div>
-            <a
+            <Link
               href="/alerts"
               className="flex items-center gap-1 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
             >
               View all <ArrowUpRight className="h-3 w-3" />
-            </a>
+            </Link>
           </div>
 
           {recentAlerts.length === 0 ? (

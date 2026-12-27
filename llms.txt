@@ -1,0 +1,22 @@
+# RivalWatch
+
+> Open-source, local-first competitor intelligence platform. Monitor competitor websites, detect meaningful changes with AI or zero-key diff alerts, and receive Email/Slack/Discord updates — no Docker required.
+
+## Quick Links
+
+- [Agent Guide (Single Source of Truth)](AGENTS.md): Complete setup, architecture, rules, and test commands for AI coding agents.
+- [README](README.md): Human overview, screenshots, quick start, configuration, and roadmap.
+- [Architecture](docs/architecture.md): Data flow, technology choices, database schema, and API overview.
+- [Contributing](CONTRIBUTING.md): Development setup, coding standards, and PR workflow.
+- [Deployment](docs/deployment.md): Optional VPS / production deployment notes.
+- [Security Policy](SECURITY.md): Responsible vulnerability reporting and SSRF/key guidance.
+
+## Key Facts
+
+- Stack: Python 3.11+ / FastAPI / Async SQLAlchemy / SQLite / Crawl4AI + Playwright / LiteLLM / APScheduler / Next.js 16 / React 19 / TypeScript / Tailwind CSS v4.
+- One-command local startup: `python scripts/run.py` (or `start.bat` on Windows, `./start.sh` on macOS/Linux).
+- API base URL (local): `http://localhost:8000` (Swagger docs at `/docs`, diagnostics at `/api/system/status`).
+- Dashboard URL (local): `http://localhost:3000`.
+- AI providers (optional): OpenAI, Anthropic Claude, Google Gemini, Ollama. Works without any API key using `diff_fallback` mode.
+- Notification channels (optional): SMTP Email, Slack Webhook, Discord Webhook.
+- License: MIT.

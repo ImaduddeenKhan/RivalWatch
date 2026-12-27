@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "📖 Documentation & Quick Start"
+    url: https://github.com/ImaduddeenKhan/RivalWatch#readme
+    about: Setup guides, configuration, and AI-agent instructions.
+  - name: "💬 Questions & Discussions"
+    url: https://github.com/ImaduddeenKhan/RivalWatch/discussions
+    about: Ask questions, share ideas, or show how you use RivalWatch.
+  - name: "🔒 Report a Security Vulnerability"
+    url: https://github.com/ImaduddeenKhan/RivalWatch/security/advisories/new
+    about: Please report security issues privately — never in a public issue.

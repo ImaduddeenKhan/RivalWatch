@@ -51,9 +51,12 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement via GitHub Issues.
+reported **privately** to the project maintainer via GitHub's private contact
+channels (or by opening a confidential message with `@ImaduddeenKhan` — please
+do **not** post personal harassment details in a public GitHub issue).
 
-All complaints will be reviewed and investigated promptly and fairly.
+All complaints will be reviewed and investigated promptly and fairly. Maintainers
+are obligated to respect the confidentiality of the reporter.
 
 ## Attribution
 

@@ -99,9 +99,61 @@ export interface DashboardOverview {
   unread_alerts: number;
   critical_alerts: number;
   total_snapshots: number;
+  snapshots_today: number;
   alerts_today: number;
   active_jobs: number;
   scheduled_jobs: ScheduledJob[];
+}
+
+export interface ScanStatusResponse {
+  competitor_id: number;
+  running: boolean;
+  last_result: Record<string, unknown> | null;
+  last_scanned_at: string | null;
+}
+
+export interface SnapshotDiffResponse {
+  snapshot_old: Snapshot;
+  snapshot_new: Snapshot;
+  diff_stats: {
+    old_lines: number;
+    new_lines: number;
+    line_diff: number;
+    old_words: number;
+    new_words: number;
+    word_diff: number;
+    old_hash: string;
+    new_hash: string;
+    unified_diff?: string;
+  };
+  change_summary: string | null;
+}
+
+export interface SystemStatus {
+  version: string;
+  ai: {
+    configured: boolean;
+    provider: string;
+    model: string;
+    mode: "ai" | "diff_fallback";
+    ollama_base_url: string | null;
+  };
+  notifications: {
+    email: boolean;
+    slack: boolean;
+    discord: boolean;
+  };
+  scheduler: {
+    running: boolean;
+    active_jobs: number;
+    running_scans: number[];
+  };
+  database: {
+    engine: string;
+    competitors: number;
+    snapshots: number;
+    alerts: number;
+  };
 }
 
 export interface ScheduledJob {
@@ -120,6 +172,43 @@ export interface TimelineEvent {
   summary: string;
   source_url: string | null;
   timestamp: string;
+}
+
+// ─── Analysis & Digest ─────────────────────────────────
+export interface Analysis {
+  id: number;
+  competitor_id: number;
+  analysis_type: string;
+  title: string;
+  summary: string | null;
+  result: Record<string, unknown> | null;
+  model_used: string | null;
+  tokens_used: number | null;
+  created_at: string;
+}
+
+export interface PricingPlan {
+  name: string;
+  price: string;
+  billing_cycle?: string;
+  features?: string[];
+  target_audience?: string;
+}
+
+export interface DigestResponse {
+  days: number;
+  total_alerts: number;
+  total_snapshots: number;
+  by_priority: Record<string, number>;
+  top_competitors: { name: string; alerts: number }[];
+  highlights: {
+    competitor: string;
+    priority: string;
+    title: string;
+    summary: string;
+    created_at: string;
+  }[];
+  summary_text: string;
 }
 
 // ─── Chat ──────────────────────────────────────────────

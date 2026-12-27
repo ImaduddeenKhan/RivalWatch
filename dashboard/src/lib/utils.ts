@@ -23,20 +23,30 @@ export function formatDate(dateStr: string | null): string {
   });
 }
 
-/** Format a date string to relative time (e.g., "2 hours ago") */
+/** Format a date string to relative time (e.g., "2h ago" or "in 45m") */
 export function formatRelativeTime(dateStr: string): string {
   const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return dateStr;
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
-  const diffSeconds = Math.floor(diffMs / 1000);
-  const diffMinutes = Math.floor(diffSeconds / 60);
-  const diffHours = Math.floor(diffMinutes / 60);
-  const diffDays = Math.floor(diffHours / 24);
+  const isFuture = diffMs < 0;
+  const absSeconds = Math.floor(Math.abs(diffMs) / 1000);
+  const absMinutes = Math.floor(absSeconds / 60);
+  const absHours = Math.floor(absMinutes / 60);
+  const absDays = Math.floor(absHours / 24);
 
-  if (diffSeconds < 60) return "just now";
-  if (diffMinutes < 60) return `${diffMinutes}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
+  if (isFuture) {
+    if (absSeconds < 60) return "in <1m";
+    if (absMinutes < 60) return `in ${absMinutes}m`;
+    if (absHours < 24) return `in ${absHours}h`;
+    if (absDays < 7) return `in ${absDays}d`;
+    return formatDate(dateStr);
+  }
+
+  if (absSeconds < 60) return "just now";
+  if (absMinutes < 60) return `${absMinutes}m ago`;
+  if (absHours < 24) return `${absHours}h ago`;
+  if (absDays < 7) return `${absDays}d ago`;
   return formatDate(dateStr);
 }
 
@@ -77,4 +87,25 @@ export function formatAlertType(type: string): string {
   return type
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Safely extract hostname from a URL without throwing on malformed input */
+export function safeHostname(url: string): string {
+  try {
+    const normalized = url.includes("://") ? url : `https://${url}`;
+    return new URL(normalized).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/** Safely extract pathname from a URL without throwing on malformed input */
+export function safePathname(url: string): string {
+  try {
+    const normalized = url.includes("://") ? url : `https://${url}`;
+    const parsed = new URL(normalized);
+    return parsed.pathname && parsed.pathname !== "/" ? parsed.pathname : parsed.hostname;
+  } catch {
+    return url;
+  }
 }

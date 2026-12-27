@@ -1,14 +1,14 @@
 """RivalWatch — Pydantic Schemas"""
 
-from app.schemas.competitor import (
-    CompetitorCreate,
-    CompetitorUpdate,
-    CompetitorResponse,
-    CompetitorListResponse,
-)
-from app.schemas.snapshot import SnapshotResponse, SnapshotDiffResponse
 from app.schemas.alert import AlertResponse, AlertStatsResponse
 from app.schemas.analysis import AnalysisResponse
+from app.schemas.competitor import (
+    CompetitorCreate,
+    CompetitorListResponse,
+    CompetitorResponse,
+    CompetitorUpdate,
+)
+from app.schemas.snapshot import SnapshotDiffResponse, SnapshotResponse
 
 __all__ = [
     "CompetitorCreate",

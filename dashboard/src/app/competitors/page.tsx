@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -11,85 +11,155 @@ import {
   Trash2,
   Scan,
   ExternalLink,
+  Pencil,
 } from "lucide-react";
 import {
   getCompetitors,
   createCompetitor,
   deleteCompetitor,
+  getScanStatus,
   triggerScan,
   updateCompetitor,
 } from "@/lib/api";
 import type { Competitor, CompetitorCreate } from "@/types";
-import { formatRelativeTime, getStatusBadge, cn } from "@/lib/utils";
+import {
+  formatRelativeTime,
+  getStatusBadge,
+  safeHostname,
+  safePathname,
+  cn,
+} from "@/lib/utils";
+
+const EMPTY_FORM: CompetitorCreate = {
+  name: "",
+  website: "",
+  description: "",
+  industry: "",
+  monitoring_urls: [],
+  monitoring_frequency: "60",
+};
 
 export default function CompetitorsPage() {
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [scanningId, setScanningId] = useState<number | null>(null);
-
-  const [formData, setFormData] = useState<CompetitorCreate>({
-    name: "",
-    website: "",
-    description: "",
-    industry: "",
-    monitoring_urls: [],
-    monitoring_frequency: "60",
-  });
+  const [formData, setFormData] = useState<CompetitorCreate>(EMPTY_FORM);
   const [urlInput, setUrlInput] = useState("");
 
-  useEffect(() => {
-    fetchCompetitors();
-  }, []);
-
-  async function fetchCompetitors() {
+  const fetchCompetitors = useCallback(async (query?: string) => {
     try {
-      const data = await getCompetitors(1, 100, search || undefined);
+      const data = await getCompetitors(1, 100, query || undefined);
       setCompetitors(data.items);
-    } catch (error) {
-      console.error("Failed to fetch competitors:", error);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load competitors."
+      );
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchCompetitors(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, fetchCompetitors]);
+
+  function openAddForm() {
+    setEditingId(null);
+    setFormData(EMPTY_FORM);
+    setUrlInput("");
+    setError(null);
+    setShowAddForm((prev) => !prev || editingId !== null);
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  function openEditForm(comp: Competitor) {
+    setEditingId(comp.id);
+    setFormData({
+      name: comp.name,
+      website: comp.website,
+      description: comp.description || "",
+      industry: comp.industry || "",
+      monitoring_urls: [...comp.monitoring_urls],
+      monitoring_frequency: comp.monitoring_frequency,
+    });
+    setUrlInput("");
+    setError(null);
+    setShowAddForm(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError(null);
+    setNotice(null);
     try {
-      await createCompetitor(formData);
+      if (editingId !== null) {
+        await updateCompetitor(editingId, formData);
+        setNotice(`Updated "${formData.name}".`);
+      } else {
+        await createCompetitor(formData);
+        setNotice(
+          `Added "${formData.name}". Initial scan started in background.`
+        );
+      }
       setShowAddForm(false);
-      setFormData({
-        name: "",
-        website: "",
-        description: "",
-        industry: "",
-        monitoring_urls: [],
-        monitoring_frequency: "60",
-      });
-      fetchCompetitors();
-    } catch (error) {
-      console.error("Failed to create competitor:", error);
+      setEditingId(null);
+      setFormData(EMPTY_FORM);
+      await fetchCompetitors(search);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save competitor."
+      );
     }
   }
 
   async function handleDelete(id: number) {
     if (!confirm("Are you sure you want to delete this competitor?")) return;
+    setError(null);
     try {
       await deleteCompetitor(id);
-      fetchCompetitors();
-    } catch (error) {
-      console.error("Failed to delete competitor:", error);
+      await fetchCompetitors(search);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete competitor."
+      );
     }
   }
 
-  async function handleScan(id: number) {
-    setScanningId(id);
+  async function handleScan(comp: Competitor) {
+    setScanningId(comp.id);
+    setError(null);
+    setNotice(`Scanning "${comp.name}" in background...`);
     try {
-      await triggerScan(id);
-      fetchCompetitors();
-    } catch (error) {
-      console.error("Failed to trigger scan:", error);
+      await triggerScan(comp.id, false);
+      // Poll briefly until background scan finishes (max ~60s)
+      for (let i = 0; i < 30; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const status = await getScanStatus(comp.id);
+        if (!status.running) {
+          const scanErr = status.last_result?.error;
+          if (typeof scanErr === "string" && scanErr) {
+            setError(`Scan error for "${comp.name}": ${scanErr}`);
+            setNotice(null);
+          } else {
+            setNotice(`Scan finished for "${comp.name}".`);
+          }
+          break;
+        }
+      }
+      await fetchCompetitors(search);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to trigger scan."
+      );
+      setNotice(null);
     } finally {
       setScanningId(null);
     }
@@ -97,22 +167,26 @@ export default function CompetitorsPage() {
 
   async function handleToggleStatus(comp: Competitor) {
     const newStatus = comp.status === "active" ? "paused" : "active";
+    setError(null);
     try {
       await updateCompetitor(comp.id, { status: newStatus });
-      fetchCompetitors();
-    } catch (error) {
-      console.error("Failed to update status:", error);
+      await fetchCompetitors(search);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update status."
+      );
     }
   }
 
   function addUrl() {
-    if (urlInput.trim()) {
-      setFormData({
-        ...formData,
-        monitoring_urls: [...(formData.monitoring_urls || []), urlInput.trim()],
-      });
-      setUrlInput("");
-    }
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    const normalized = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
+    setFormData({
+      ...formData,
+      monitoring_urls: [...(formData.monitoring_urls || []), normalized],
+    });
+    setUrlInput("");
   }
 
   if (loading) {
@@ -132,17 +206,30 @@ export default function CompetitorsPage() {
             Monitored Competitors
           </h1>
           <p className="mt-1 text-xs font-mono text-zinc-400">
-            {competitors.length} TARGETS CONFIGURED
+            {competitors.length}{" "}
+            {competitors.length === 1 ? "TARGET CONFIGURED" : "TARGETS CONFIGURED"}
           </p>
         </div>
         <button
-          onClick={() => setShowAddForm(!showAddForm)}
+          onClick={openAddForm}
           className="flex items-center gap-2 rounded-md border border-zinc-700 bg-zinc-100 px-4 py-2 text-xs font-bold text-black transition-colors hover:bg-white"
         >
           <Plus className="h-4 w-4" />
           Add Target Competitor
         </button>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-800/60 bg-red-950/30 px-4 py-3 text-xs text-red-300">
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div className="rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-300">
+          {notice}
+        </div>
+      )}
 
       {/* Search Bar */}
       <div className="relative">
@@ -152,19 +239,20 @@ export default function CompetitorsPage() {
           placeholder="Search by competitor name..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && fetchCompetitors()}
           className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-4 text-xs font-mono text-white placeholder-zinc-500 outline-none focus:border-zinc-600"
         />
       </div>
 
-      {/* Add Form Modal/Section */}
+      {/* Add / Edit Form */}
       {showAddForm && (
         <form
-          onSubmit={handleCreate}
+          onSubmit={handleSubmit}
           className="contrast-card p-6 space-y-4 border-zinc-700"
         >
           <h3 className="text-sm font-bold tracking-tight text-white uppercase font-mono">
-            Register New Competitor
+            {editingId !== null
+              ? "Edit Competitor"
+              : "Register New Competitor"}
           </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <input
@@ -178,8 +266,8 @@ export default function CompetitorsPage() {
               className="rounded-md border border-zinc-800 bg-black px-3.5 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-zinc-600"
             />
             <input
-              type="url"
-              placeholder="Website URL *"
+              type="text"
+              placeholder="Website URL (e.g. https://acme.com) *"
               required
               value={formData.website}
               onChange={(e) =>
@@ -229,7 +317,7 @@ export default function CompetitorsPage() {
             </label>
             <div className="mt-1.5 flex gap-2">
               <input
-                type="url"
+                type="text"
                 placeholder="https://competitor.com/pricing"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
@@ -256,7 +344,7 @@ export default function CompetitorsPage() {
                     key={i}
                     className="flex items-center gap-1.5 rounded border border-zinc-800 bg-black px-2.5 py-1 text-[11px] font-mono text-zinc-300"
                   >
-                    {new URL(url).pathname || url}
+                    {safePathname(url)}
                     <button
                       type="button"
                       onClick={() =>
@@ -280,7 +368,10 @@ export default function CompetitorsPage() {
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setShowAddForm(false)}
+              onClick={() => {
+                setShowAddForm(false);
+                setEditingId(null);
+              }}
               className="rounded-md border border-zinc-800 px-4 py-2 text-xs text-zinc-400 hover:bg-zinc-900"
             >
               Cancel
@@ -289,7 +380,7 @@ export default function CompetitorsPage() {
               type="submit"
               className="rounded-md border border-zinc-700 bg-zinc-100 px-4 py-2 text-xs font-bold text-black hover:bg-white"
             >
-              Save Competitor
+              {editingId !== null ? "Update Competitor" : "Save Competitor"}
             </button>
           </div>
         </form>
@@ -324,7 +415,9 @@ export default function CompetitorsPage() {
                       >
                         {comp.name}
                       </Link>
-                      <p className="text-[11px] font-mono text-zinc-500">{comp.industry || "General"}</p>
+                      <p className="text-[11px] font-mono text-zinc-500">
+                        {comp.industry || "General"}
+                      </p>
                     </div>
                   </div>
                   <span
@@ -344,7 +437,7 @@ export default function CompetitorsPage() {
                   className="mt-3 inline-flex items-center gap-1 text-xs font-mono text-zinc-400 hover:text-white"
                 >
                   <ExternalLink className="h-3 w-3" />
-                  {new URL(comp.website).hostname}
+                  {safeHostname(comp.website)}
                 </a>
 
                 {/* Metrics */}
@@ -353,33 +446,39 @@ export default function CompetitorsPage() {
                     <p className="text-base font-bold font-mono text-white">
                       {comp.total_alerts}
                     </p>
-                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Alerts</p>
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase">
+                      Alerts
+                    </p>
                   </div>
                   <div>
                     <p className="text-base font-bold font-mono text-amber-400">
                       {comp.unread_alerts}
                     </p>
-                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Unread</p>
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase">
+                      Unread
+                    </p>
                   </div>
                   <div>
                     <p className="text-base font-bold font-mono text-white">
                       {comp.total_snapshots}
                     </p>
-                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Scans</p>
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase">
+                      Scans
+                    </p>
                   </div>
                 </div>
               </div>
 
               {/* Card Footer Actions */}
-              <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3">
-                <p className="text-[10px] font-mono text-zinc-500">
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                <p className="min-w-0 truncate whitespace-nowrap text-[10px] font-mono text-zinc-500">
                   {comp.last_scanned_at
                     ? `Scanned ${formatRelativeTime(comp.last_scanned_at)}`
                     : "Never scanned"}
                 </p>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 gap-1">
                   <button
-                    onClick={() => handleScan(comp.id)}
+                    onClick={() => handleScan(comp)}
                     disabled={scanningId === comp.id}
                     title="Scan target"
                     className="rounded border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-300 hover:border-zinc-700 hover:text-white disabled:opacity-50"
@@ -387,13 +486,25 @@ export default function CompetitorsPage() {
                     <Scan
                       className={cn(
                         "h-3.5 w-3.5",
-                        scanningId === comp.id && "animate-spin text-emerald-400"
+                        scanningId === comp.id &&
+                          "animate-spin text-emerald-400"
                       )}
                     />
                   </button>
                   <button
+                    onClick={() => openEditForm(comp)}
+                    title="Edit competitor"
+                    className="rounded border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-300 hover:border-zinc-700 hover:text-sky-400"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
                     onClick={() => handleToggleStatus(comp)}
-                    title={comp.status === "active" ? "Pause scanner" : "Resume scanner"}
+                    title={
+                      comp.status === "active"
+                        ? "Pause scanner"
+                        : "Resume scanner"
+                    }
                     className="rounded border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-300 hover:border-zinc-700 hover:text-amber-400"
                   >
                     {comp.status === "active" ? (

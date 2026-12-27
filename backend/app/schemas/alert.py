@@ -7,7 +7,7 @@ Pydantic models for alert API responses.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -22,8 +22,8 @@ class AlertResponse(BaseModel):
     priority: str
     title: str
     summary: str
-    details: Optional[dict[str, Any]] = None
-    source_url: Optional[str] = None
+    details: dict[str, Any] | None = None
+    source_url: str | None = None
     is_read: bool = False
     is_notified: bool = False
     created_at: datetime

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,8 +11,8 @@ import {
   MessageSquare,
   Settings,
   Telescope,
-  Radio,
 } from "lucide-react";
+import { getAlertStats } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -25,6 +26,31 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [backendOnline, setBackendOnline] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function pollStats() {
+      try {
+        const stats = await getAlertStats();
+        if (active) {
+          setUnreadAlerts(stats.unread);
+          setBackendOnline(true);
+        }
+      } catch {
+        if (active) {
+          setBackendOnline(false);
+        }
+      }
+    }
+    pollStats();
+    const timer = setInterval(pollStats, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [pathname]);
 
   return (
     <aside className="fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-zinc-800 bg-black text-zinc-100">
@@ -67,9 +93,9 @@ export function Sidebar() {
                 )}
               />
               <span>{item.label}</span>
-              {item.label === "Alerts" && (
-                <span className="ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[9px] font-bold text-amber-400 border border-amber-500/30">
-                  !
+              {item.label === "Alerts" && unreadAlerts > 0 && (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500/20 px-1.5 text-[10px] font-bold text-amber-400 border border-amber-500/30">
+                  {unreadAlerts > 99 ? "99+" : unreadAlerts}
                 </span>
               )}
             </Link>
@@ -81,8 +107,15 @@ export function Sidebar() {
       <div className="border-t border-zinc-800 bg-black p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-dot" />
-            <span className="text-zinc-300">Live Monitor</span>
+            <div
+              className={cn(
+                "h-2 w-2 rounded-full",
+                backendOnline ? "bg-emerald-500 animate-pulse-dot" : "bg-red-500"
+              )}
+            />
+            <span className="text-zinc-300">
+              {backendOnline ? "Live Monitor" : "API Offline"}
+            </span>
           </div>
           <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
             v0.1.0
